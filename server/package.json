@@ -1,0 +1,15 @@
+{
+  "name": "walkie-signaling-server",
+  "version": "1.0.0",
+  "description": "Socket.IO signaling, presence, PTT lock and ping server for the Walkie-Talkie app",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "socket.io": "^4.7.5"
+  }
+}
