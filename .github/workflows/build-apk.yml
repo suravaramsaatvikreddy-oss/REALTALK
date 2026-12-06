@@ -1,0 +1,70 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      # The repo stores only Dart code + our manifest. The Gradle/Android scaffold is generated
+      # with the exact Flutter version used for the build so versions always match.
+      - name: Generate Android scaffold
+        run: |
+          flutter create --platforms=android --org com.walkietalkie --project-name walkie_talkie "$RUNNER_TEMP/scaffold"
+          rm -rf mobile-app/android
+          cp -r "$RUNNER_TEMP/scaffold/android" mobile-app/android
+          cp mobile-app/android_overrides/AndroidManifest.xml mobile-app/android/app/src/main/AndroidManifest.xml
+
+      - name: Install dependencies
+        working-directory: mobile-app
+        run: flutter pub get
+
+      - name: Build release APK
+        working-directory: mobile-app
+        env:
+          SIGNALING_URL: ${{ vars.SIGNALING_URL }}
+          TURN_URL: ${{ vars.TURN_URL }}
+          TURN_USER: ${{ secrets.TURN_USER }}
+          TURN_PASS: ${{ secrets.TURN_PASS }}
+        run: |
+          flutter build apk --release \
+            --dart-define=SIGNALING_URL="$SIGNALING_URL" \
+            --dart-define=TURN_URL="$TURN_URL" \
+            --dart-define=TURN_USER="$TURN_USER" \
+            --dart-define=TURN_PASS="$TURN_PASS"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: walkie-talkie-apk
+          path: mobile-app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
